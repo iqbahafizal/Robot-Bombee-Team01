@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Dashboard Kontrol Cloud - Robot Bombee (Team 01)</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  body {
+    margin: 0; padding: 14px;
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    background: #0b132b; color: #e0fbfc;
+  }
+  .container { max-width: 560px; margin: 0 auto; }
+  .header {
+    background: linear-gradient(135deg, #1c2541, #274c77);
+    border: 1px solid #48cae4; border-radius: 14px;
+    padding: 14px 16px; margin-bottom: 12px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .header h2 { margin: 0; font-size: 18px; color: #90e0ef; }
+  .rtc-box { text-align: right; font-size: 13px; color: #caf0f8; }
+  .rtc-time { font-size: 18px; font-weight: bold; color: #48cae4; }
+
+  .card {
+    background: #1c2541; border: 1px solid #3a506b;
+    border-radius: 14px; padding: 14px; margin-bottom: 12px;
+  }
+  .card-title { font-size: 12px; color: #90e0ef; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .grid-2 .card { margin-bottom: 0; }
+  .temp-val { font-size: 28px; font-weight: bold; color: #ffffff; }
+  .temp-hot { color: #ff4d6d !important; }
+  .card-hot { border-color: #ff4d6d !important; background: #2b1322 !important; }
+
+  .sd-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .badge {
+    display: inline-block; padding: 5px 10px; border-radius: 8px;
+    font-size: 12px; font-weight: bold;
+  }
+  .badge-standby { background: #1d3557; color: #90e0ef; border: 1px solid #48cae4; }
+  .badge-hot { background: #d90429; color: #ffffff; animation: blink 1s infinite; }
+  .badge-err { background: #6c757d; color: #ffffff; }
+  @keyframes blink { 50% { opacity: 0.65; } }
+
+  .btn-dl {
+    background: #0096c7; color: #fff; border: none; border-radius: 8px;
+    padding: 8px 12px; font-size: 12px; font-weight: bold; cursor: pointer;
+  }
+
+  .dpad {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 10px; max-width: 280px; margin: 10px auto;
+    touch-action: none;
+  }
+  .btn {
+    background: #274c77; color: #e0fbfc; border: 1px solid #48cae4;
+    border-radius: 12px; padding: 18px 10px; font-size: 16px; font-weight: bold;
+    cursor: pointer; text-align: center;
+    touch-action: none;
+  }
+  .btn.aktif, .btn:active { background: #48cae4; color: #0b132b; transform: scale(0.97); }
+  .btn-stop { background: #b51736; border-color: #ff758f; }
+  .btn-stop:active { background: #ff4d6d; color: #fff; }
+
+  .cmd-status {
+    text-align: center; font-size: 12px; color: #48cae4;
+    background: #131b33; padding: 6px 10px; border-radius: 8px; margin-top: 8px;
+  }
+
+  .slider-wrap { margin-top: 10px; text-align: center; font-size: 13px; color: #caf0f8; }
+  input[type=range] { width: 100%; accent-color: #48cae4; margin-top: 6px; touch-action: pan-x; }
+
+  .servo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+  .servo-box { background: #131b33; padding: 10px; border-radius: 10px; text-align: center; }
+  .servo-btns { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+  .btn-sm { padding: 10px 8px; font-size: 13px; flex: 1; }
+</style>
+</head>
+<body oncontextmenu="return false;">
+<div class="container">
+
+  <div class="header">
+    <div>
+      <h2>ROBOT BOMBEE — TEAM 01</h2>
+      <div style="font-size:11px; color:#ade8f4;">Cloud Control & Panitia Telemetry</div>
+    </div>
+    <div class="rtc-box">
+      <div class="rtc-time" id="rtc_time">--:--:--</div>
+      <div id="rtc_date">----/--/--</div>
+    </div>
+  </div>
+
+  <!-- TELEMETRI SUHU MLX90614 -->
+  <div class="grid-2">
+    <div class="card" id="card_obj">
+      <div class="card-title">Suhu Objek (MLX)</div>
+      <div class="temp-val" id="temp_obj">--.- &deg;C</div>
+      <div style="font-size:11px; margin-top:4px; color:#ade8f4;" id="ket_obj">Normal (&lt; 45&deg;C)</div>
+    </div>
+    <div class="card">
+      <div class="card-title">Suhu Lingkungan</div>
+      <div class="temp-val" id="temp_amb">--.- &deg;C</div>
+      <div style="font-size:11px; margin-top:4px; color:#ade8f4;">Ambang Batas: 45.0&deg;C</div>
+    </div>
+  </div>
+
+  <!-- STATUS MICROSD & FIREBASE -->
+  <div class="card">
+    <div class="card-title">Status MicroSD & Laporan Server (Trigger &ge; 45&deg;C)</div>
+    <div class="sd-row">
+      <div>
+        <span class="badge badge-standby" id="sd_badge">Menghubungkan Server...</span>
+        <div style="font-size:11px; color:#caf0f8; margin-top:6px;" id="sd_detail">
+          Terekam SD: 0 kali | Terakhir panas: -
+        </div>
+        <div style="font-size:11px; color:#90e0ef; margin-top:3px;" id="fb_detail">
+          Server Panitia (team01): Memeriksa...
+        </div>
+      </div>
+      <button class="btn-dl" onclick="unduhCSV()">Unduh Log CSV</button>
+    </div>
+  </div>
+
+  <!-- KENDALI MOTOR VIA FIREBASE TIM -->
+  <div class="card">
+    <div class="card-title">Kendali Pergerakan Mobil (via Firebase Server)</div>
+    <div class="dpad">
+      <div></div>
+      <button class="btn" onpointerdown="mulaiGerak('F', this)" onpointerup="stopGerak()" onpointercancel="stopGerak()">MAJU</button>
+      <div></div>
+
+      <button class="btn" onpointerdown="mulaiGerak('L', this)" onpointerup="stopGerak()" onpointercancel="stopGerak()">KIRI</button>
+      <button class="btn btn-stop" onclick="stopGerak()">STOP</button>
+      <button class="btn" onpointerdown="mulaiGerak('R', this)" onpointerup="stopGerak()" onpointercancel="stopGerak()">KANAN</button>
+
+      <div></div>
+      <button class="btn" onpointerdown="mulaiGerak('B', this)" onpointerup="stopGerak()" onpointercancel="stopGerak()">MUNDUR</button>
+      <div></div>
+    </div>
+
+    <div class="cmd-status" id="cmd_status">Perintah: Standby (Siap)</div>
+
+    <div class="slider-wrap">
+      Kecepatan Motor (PWM): <strong id="pwm_val">180</strong>
+      <input type="range" min="110" max="255" value="180" onchange="aturSpeed(this.value)" oninput="document.getElementById('pwm_val').innerText=this.value">
+    </div>
+  </div>
+
+  <!-- KENDALI 2 SERVO VIA FIREBASE TIM -->
+  <div class="card">
+    <div class="card-title">Kendali Lengan & Capit (MG995)</div>
+    <div class="servo-grid">
+      <div class="servo-box">
+        <div style="font-size:13px;">Capit: <strong id="sudut_capit">90</strong>&deg;</div>
+        <div class="servo-btns">
+          <button class="btn btn-sm" onclick="aturServo('capit', -10)">Membuka</button>
+          <button class="btn btn-sm" onclick="aturServo('capit', 10)">Menutup</button>
+        </div>
+      </div>
+      <div class="servo-box">
+        <div style="font-size:13px;">Lengan: <strong id="sudut_lengan">90</strong>&deg;</div>
+        <div class="servo-btns">
+          <button class="btn btn-sm" onclick="aturServo('angkat', -10)">Atas</button>
+          <button class="btn btn-sm" onclick="aturServo('angkat', 10)">Turun</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // 1. URL Firebase Realtime Database Tim
+  const TIM_URL = "https://bombee-team01-default-rtdb.asia-southeast1.firebasedatabase.app/team01";
+
+  // 2. URL Resmi Panitia untuk memantau status hotspot misi
+  const PANITIA_URL = "https://garudaoperationiot-default-rtdb.asia-southeast1.firebasedatabase.app/missions/team01.json";
+
+  let seqNum = Math.floor(Date.now() / 1000);
+  let timerTahan = null;
+  let tombolAktif = null;
+  let kecepatan = 180;
+  let sudutCapit = 90;
+  let sudutLengan = 90;
+  let riwayatLog = ["Tanggal,Waktu,Suhu_Lingkungan_C,Suhu_Objek_C,Status"];
+
+  const namaArah = { F: "MAJU", B: "MUNDUR", L: "KIRI", R: "KANAN", S: "STOP" };
+
+  function setStatusPerintah(teks, warna = "#48cae4") {
+    const el = document.getElementById("cmd_status");
+    el.innerText = teks;
+    el.style.color = warna;
+  }
+
+  function kirimKontrolKeServer(arah) {
+    seqNum++;
+    const payload = {
+      go: arah,
+      speed: kecepatan,
+      capit: sudutCapit,
+      lengan: sudutLengan,
+      seq: seqNum
+    };
+    setStatusPerintah(`Mengirim: ${namaArah[arah] || arah}...`, "#ffd166");
+    fetch(TIM_URL + "/control.json", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+    .then(res => {
+      if (res.ok) {
+        setStatusPerintah(`Perintah: ${namaArah[arah] || arah} (Terkirim ke Server)`, "#06d6a0");
+      } else {
+        setStatusPerintah(`Gagal kirim ke Firebase Tim (HTTP ${res.status})`, "#ff4d6d");
+      }
+    })
+    .catch(() => {
+      setStatusPerintah("Gagal kirim: Periksa koneksi internet HP/Laptop", "#ff4d6d");
+    });
+  }
+
+  function mulaiGerak(arah, el) {
+    stopGerak(false);
+    tombolAktif = el;
+    if (tombolAktif) tombolAktif.classList.add("aktif");
+    kirimKontrolKeServer(arah);
+    timerTahan = setInterval(() => {
+      kirimKontrolKeServer(arah);
+    }, 350);
+  }
+
+  function stopGerak(kirimSinyal = true) {
+    if (timerTahan) {
+      clearInterval(timerTahan);
+      timerTahan = null;
+    }
+    if (tombolAktif) {
+      tombolAktif.classList.remove("aktif");
+      tombolAktif = null;
+    }
+    if (kirimSinyal) {
+      kirimKontrolKeServer("S");
+    }
+  }
+
+  window.addEventListener("blur", () => stopGerak(true));
+
+  function aturSpeed(val) {
+    kecepatan = parseInt(val, 10);
+    document.getElementById("pwm_val").innerText = kecepatan;
+    kirimKontrolKeServer("S");
+  }
+
+  function aturServo(bagian, delta) {
+    if (bagian === "capit") {
+      sudutCapit = Math.max(0, Math.min(180, sudutCapit + delta));
+      document.getElementById("sudut_capit").innerText = sudutCapit;
+    } else {
+      sudutLengan = Math.max(0, Math.min(180, sudutLengan + delta));
+      document.getElementById("sudut_lengan").innerText = sudutLengan;
+    }
+    kirimKontrolKeServer("S");
+  }
+
+  function ambilDataDariServer() {
+    // 1. Baca telemetri MLX & RTC dari Firebase Tim
+    fetch(TIM_URL + "/telemetry.json")
+      .then(res => res.json())
+      .then(d => {
+        if (!d) return;
+        if (d.date) document.getElementById("rtc_date").innerText = d.date;
+        if (d.time) document.getElementById("rtc_time").innerText = d.time;
+        if (typeof d.obj === "number") document.getElementById("temp_obj").innerHTML = d.obj.toFixed(1) + " &deg;C";
+        if (typeof d.amb === "number") document.getElementById("temp_amb").innerHTML = d.amb.toFixed(1) + " &deg;C";
+
+        const cardObj = document.getElementById("card_obj");
+        const tempObj = document.getElementById("temp_obj");
+        const ketObj = document.getElementById("ket_obj");
+        const sdBadge = document.getElementById("sd_badge");
+
+        if (d.hotspot) {
+          cardObj.classList.add("card-hot");
+          tempObj.classList.add("temp-hot");
+          ketObj.innerText = "PERINGATAN: TITIK PANAS >= 45°C!";
+          const baris = `${d.date},${d.time},${d.amb.toFixed(2)},${d.obj.toFixed(2)},TITIK PANAS (>=45C)`;
+          if (riwayatLog[riwayatLog.length - 1] !== baris) {
+            riwayatLog.push(baris);
+          }
+        } else {
+          cardObj.classList.remove("card-hot");
+          tempObj.classList.remove("temp-hot");
+          ketObj.innerText = "Normal (< 45°C)";
+        }
+
+        if (d.sd_ok === false) {
+          sdBadge.className = "badge badge-err";
+          sdBadge.innerText = "ERROR: MicroSD Tidak Terbaca";
+        } else if (d.hotspot) {
+          sdBadge.className = "badge badge-hot";
+          sdBadge.innerText = "MEREKAM TITIK PANAS (>= 45°C)";
+        } else {
+          sdBadge.className = "badge badge-standby";
+          sdBadge.innerText = "STANDBY (Siap Rekam >= 45°C)";
+        }
+
+        document.getElementById("sd_detail").innerText =
+          `Terekam SD: ${d.count || 0} kali | Terakhir panas: ${d.last_hot || "-"}`;
+      })
+      .catch(() => {});
+
+    // 2. Baca status Flag Misi langsung dari server Panitia
+    fetch(PANITIA_URL)
+      .then(res => res.json())
+      .then(root => {
+        const missionHotspot = root && root.hotspot === true;
+        document.getElementById("fb_detail").innerText =
+          `Server Panitia (team01): Terhubung | Flag Misi (hotspot): ${missionHotspot}`;
+      })
+      .catch(() => {
+        document.getElementById("fb_detail").innerText = "Server Panitia (team01): Gagal terhubung";
+      });
+  }
+
+  function unduhCSV() {
+    const blob = new Blob([riwayatLog.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "log_titik_panas_team01.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  window.onload = () => {
+    kirimKontrolKeServer("S");
+    ambilDataDariServer();
+    setInterval(ambilDataDariServer, 800);
+  };
+</script>
+</body>
+</html>
