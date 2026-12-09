@@ -1,4 +1,4 @@
-# 🐝 Robot Bombee — Team 01
+# 🤖 Robot Bombee — Team 01
 
 **IoT Rescue Bot for the GARUDA Operation: IoT Rescue Bot Challenge**
 Course: Internet of Things (Final Exam – Engineering Project Dossier)
